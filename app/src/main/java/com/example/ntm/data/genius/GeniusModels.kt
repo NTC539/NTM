@@ -10,6 +10,19 @@ data class GeniusResponseBody(
     @SerializedName("hits") val hits: List<GeniusHit>
 )
 
+data class GeniusMultiSearchResponse(
+    @SerializedName("response") val response: GeniusMultiSearchResponseBody? = null
+)
+
+data class GeniusMultiSearchResponseBody(
+    @SerializedName("sections") val sections: List<GeniusMultiSearchSection>? = null
+)
+
+data class GeniusMultiSearchSection(
+    @SerializedName("type") val type: String? = null,
+    @SerializedName("hits") val hits: List<GeniusHit>? = null
+)
+
 data class GeniusHit(
     @SerializedName("result") val result: GeniusSong
 )

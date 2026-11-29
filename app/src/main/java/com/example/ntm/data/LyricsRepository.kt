@@ -2,6 +2,7 @@ package com.example.ntm.data
 
 import android.content.Context
 import android.util.Log
+import com.example.ntm.data.genius.GeniusMultiSearchResponse
 import com.example.ntm.data.genius.GeniusSearchResponse
 import io.ktor.client.*
 import io.ktor.client.call.*
@@ -9,6 +10,7 @@ import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
+import io.ktor.http.*
 import io.ktor.serialization.gson.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,21 +52,21 @@ class LyricsRepository(
     private suspend fun tryFetchFromGenius(artist: String, title: String): String? {
         return try {
             val query = if (artist.isBlank()) title else "$artist $title"
-            val response: GeniusSearchResponse = client.get("https://api.genius.com/search") {
-                header("Authorization", "Bearer $geniusToken")
-                parameter("q", query)
-            }.body()
+            val (songUrl, songId) = searchGenius(query)
 
-            val hit = response.response.hits.firstOrNull()?.result ?: return null
-            val songUrl = hit.url
-            val songId = hit.id
+            if (songUrl.isNullOrBlank()) {
+                Log.w("GeniusDebug", "URL песни на Genius не найден.")
+                return null
+            }
 
             Log.d("GeniusDebug", "Найдена песня на Genius: $songUrl (ID: $songId)")
 
-            // Способ 1: Embed JS (обходит Cloudflare 403)
-            val embedLyrics = tryFetchFromGeniusEmbed(songId)
-            if (!embedLyrics.isNullOrBlank()) {
-                return embedLyrics
+            // Способ 1: Embed JS (если известен ID песни)
+            if (songId != null) {
+                val embedLyrics = tryFetchFromGeniusEmbed(songId)
+                if (!embedLyrics.isNullOrBlank()) {
+                    return embedLyrics
+                }
             }
 
             // Способ 2: Загрузка HTML страницы через Ktor с браузерными заголовками
@@ -78,6 +80,58 @@ class LyricsRepository(
             Log.e("GeniusDebug", "Ошибка Genius API / scraping: ${e.message}")
             null
         }
+    }
+
+    private suspend fun searchGenius(query: String): Pair<String?, Long?> {
+        // 1. Пробуем получить результат через REST API Genius (api.genius.com)
+        try {
+            val httpResponse = client.get("https://api.genius.com/search") {
+                header("Authorization", "Bearer $geniusToken")
+                header("User-Agent", BROWSER_USER_AGENT)
+                header("Accept", "application/json")
+                parameter("q", query)
+            }
+
+            if (httpResponse.status.isSuccess() && httpResponse.contentType()?.match(ContentType.Application.Json) == true) {
+                val response: GeniusSearchResponse = httpResponse.body()
+                val hit = response.response.hits.firstOrNull()?.result
+                if (hit != null && !hit.url.isBlank()) {
+                    return Pair(hit.url, hit.id)
+                }
+            } else {
+                Log.d("GeniusDebug", "api.genius.com вернул ContentType=${httpResponse.contentType()} вместо JSON")
+            }
+        } catch (e: Exception) {
+            Log.d("GeniusDebug", "Ошибка api.genius.com: ${e.message}")
+        }
+
+        // 2. Если api.genius.com не ответил JSON, запрашиваем публичный API Genius веб-сайта (genius.com/api/search/multi)
+        try {
+            Log.d("GeniusDebug", "Ищем через публичный API Genius (genius.com/api/search/multi)...")
+            val httpResponse = client.get("https://genius.com/api/search/multi") {
+                header("User-Agent", BROWSER_USER_AGENT)
+                header("Accept", "application/json")
+                parameter("q", query)
+            }
+
+            if (httpResponse.status.isSuccess() && httpResponse.contentType()?.match(ContentType.Application.Json) == true) {
+                val response: GeniusMultiSearchResponse = httpResponse.body()
+                val hit = response.response?.sections
+                    ?.flatMap { it.hits ?: emptyList() }
+                    ?.firstOrNull { !it.result.url.isBlank() }
+                    ?.result
+
+                if (hit != null) {
+                    return Pair(hit.url, hit.id)
+                }
+            } else {
+                Log.d("GeniusDebug", "genius.com/api/search/multi вернул ContentType=${httpResponse.contentType()}")
+            }
+        } catch (e: Exception) {
+            Log.d("GeniusDebug", "Ошибка genius.com/api/search/multi: ${e.message}")
+        }
+
+        return Pair(null, null)
     }
 
     private suspend fun tryFetchFromGeniusEmbed(songId: Long): String? {
