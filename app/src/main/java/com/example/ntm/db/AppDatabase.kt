@@ -34,8 +34,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun coverDao(): CoverDao
     abstract fun scanPathDao(): ScanPathDao
     abstract fun excludedPathDao(): ExcludedPathDao
-
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricDao(): LyricDao
 
     companion object {
         @Volatile

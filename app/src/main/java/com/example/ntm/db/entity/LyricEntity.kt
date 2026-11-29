@@ -16,11 +16,11 @@ import androidx.room.PrimaryKey
 data class LyricEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val track_id: Long,
-    val source_id: Long?,
-    val text: String?,
-    val source_url: String?,
-    val external_id: String?,
-    val status: String, // например: "LOADED", "ERROR", "NOT_FOUND"
-    val fetched_at: Long?,
+    val source_id: Long? = null,
+    val text: String? = null,
+    val source_url: String? = null,
+    val external_id: String? = null,
+    val status: String = "UNKNOWN",
+    val fetched_at: Long? = null,
     val updated_at: Long = System.currentTimeMillis()
 )

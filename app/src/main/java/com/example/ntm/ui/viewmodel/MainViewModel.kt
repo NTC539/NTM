@@ -70,10 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearMediaLibrary() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                // 1. Очищаем базу данных
                 db.clearAllTables()
-
-                // 2. Удаляем файлы кэша обложек
                 val coversDir = java.io.File(getApplication<Application>().filesDir, "covers")
                 if (coversDir.exists()) {
                     coversDir.deleteRecursively()
