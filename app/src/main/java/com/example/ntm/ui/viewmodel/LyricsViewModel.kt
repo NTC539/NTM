@@ -63,6 +63,12 @@ class LyricsViewModel(application: Application, geniusToken: String) : AndroidVi
         }
     }
 
+    fun deleteLyrics(trackId: Long) {
+        viewModelScope.launch {
+            lyricDao.deleteLyricsForTrack(trackId)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         repository.close()

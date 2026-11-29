@@ -11,4 +11,7 @@ interface LyricDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLyrics(lyrics: LyricEntity): Long
+
+    @Query("DELETE FROM lyrics WHERE track_id = :trackId")
+    suspend fun deleteLyricsForTrack(trackId: Long)
 }

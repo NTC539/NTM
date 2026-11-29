@@ -70,6 +70,19 @@ fun LyricsScreen(
                     Text(track.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     Text(track.artistName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
+                if (!lyricsEntity?.text.isNullOrBlank()) {
+                    IconButton(onClick = {
+                        lyricsViewModel.deleteLyrics(track.id)
+                        editableText = ""
+                        isEditing = false
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Удалить текст",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
                 IconButton(onClick = {
                     if (isEditing) {
                         lyricsViewModel.saveManualLyrics(track.id, editableText)
@@ -86,7 +99,7 @@ fun LyricsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Кнопки загрузки
+            // Кнопки действия
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -111,7 +124,23 @@ fun LyricsScreen(
                 ) {
                     Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Ввести вручную")
+                    Text("Ручной ввод")
+                }
+                if (!lyricsEntity?.text.isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            lyricsViewModel.deleteLyrics(track.id)
+                            editableText = ""
+                            isEditing = false
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "Удалить текст", modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Удалить")
+                    }
                 }
             }
 
@@ -132,14 +161,34 @@ fun LyricsScreen(
                     textStyle = MaterialTheme.typography.bodyLarge
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        lyricsViewModel.saveManualLyrics(track.id, editableText)
-                        isEditing = false
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Сохранить текст")
+                    if (!lyricsEntity?.text.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                lyricsViewModel.deleteLyrics(track.id)
+                                editableText = ""
+                                isEditing = false
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text("Удалить")
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            lyricsViewModel.saveManualLyrics(track.id, editableText)
+                            isEditing = false
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Сохранить")
+                    }
                 }
             } else {
                 if (editableText.isBlank()) {
