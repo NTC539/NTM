@@ -121,8 +121,14 @@ class LyricsRepository(
 
             if (responseText.isBlank()) return null
 
-            // Парсим HTML из JS ответа Genius embed
-            val doc = Jsoup.parse(responseText)
+            // Декодируем экранные символы JS/JSON ответа Genius embed
+            val cleanHtml = responseText
+                .replace("\\\"", "\"")
+                .replace("\\n", "\n")
+                .replace("\\/", "/")
+                .replace("\\\\", "\\")
+
+            val doc = Jsoup.parse(cleanHtml)
             extractLyricsFromDoc(doc)
         } catch (e: Exception) {
             Log.d("GeniusDebug", "Genius embed.js не сработал: ${e.message}")
@@ -152,6 +158,12 @@ class LyricsRepository(
     }
 
     private fun extractLyricsFromDoc(doc: Document): String? {
+        // Удаляем технические элементы, заголовки страницы и футеры с "Contributors"
+        doc.select(
+            "script, style, header, footer, .rg_embed_header, .rg_embed_footer, " +
+                    "[class*=Header], [class*=Sidebar], [class*=Footer], [class*=Title], [class*=Meta]"
+        ).remove()
+
         // Контейнеры Genius с текстом песни (современные и старые версии)
         val lyricNodes = doc.select(
             "div[data-lyrics-container=true], div[class^=Lyrics__Container], div.lyrics, div.rg_embed_body"
@@ -160,19 +172,25 @@ class LyricsRepository(
 
         val sb = StringBuilder()
         for (node in lyricNodes) {
-            // Заменяем тэги перевода строки на нормальные \n до получения текста
-            node.select("br").forEach { it.replaceWith(TextNode("\n")) }
-            node.select("p").forEach { it.prepend("\n") }
-            val cleanText = node.text()
+            // Подставляем токен ___BR___ вместо <br> и <p>, чтобы Jsoup.text() не схлопывал переносы в пробелы
+            node.select("br").forEach { it.replaceWith(TextNode(" ___BR___ ")) }
+            node.select("p").forEach { it.prepend(" ___BR___ ") }
+
+            val rawText = node.text()
+            val textWithNewlines = rawText.replace("___BR___", "\n")
+
+            val cleanLines = textWithNewlines
                 .lines()
-                .joinToString("\n") { it.trim() }
+                .map { it.trim() }
+                .filter { line -> isLyricLineValid(line) }
+
+            val cleanText = cleanLines.joinToString("\n")
             if (cleanText.isNotBlank()) {
                 sb.append(cleanText).append("\n\n")
             }
         }
 
-        val result = sb.toString().trim()
-        return if (result.isNotBlank()) result else null
+        return cleanLyricsText(sb.toString())
     }
 
     private suspend fun tryFetchFromLrclib(artist: String, title: String): String? {
@@ -195,15 +213,13 @@ class LyricsRepository(
     }
 
     private fun formatLrclibResponse(response: LrclibResponse): String? {
-        if (!response.plainLyrics.isNullOrBlank()) {
-            return response.plainLyrics.trim()
-        }
-        if (!response.syncedLyrics.isNullOrBlank()) {
-            return response.syncedLyrics
-                .replace("\\[\\d{2}:\\d{2}\\.\\d{2,3}\\]".toRegex(), "")
-                .trim()
-        }
-        return null
+        val raw = when {
+            !response.plainLyrics.isNullOrBlank() -> response.plainLyrics
+            !response.syncedLyrics.isNullOrBlank() -> response.syncedLyrics.replace("\\[\\d{2}:\\d{2}\\.\\d{2,3}\\]".toRegex(), "")
+            else -> null
+        } ?: return null
+
+        return cleanLyricsText(raw)
     }
 
     private suspend fun tryFetchFromOvh(artist: String, title: String): String? {
@@ -213,16 +229,46 @@ class LyricsRepository(
                     appendPathSegments(artist, title)
                 }
             }.body()
-            response.lyrics?.trim()?.ifBlank { null }
+            response.lyrics?.let { cleanLyricsText(it) }
         } catch (e: Exception) {
             Log.d("GeniusDebug", "Ошибка lyrics.ovh: ${e.message}")
             null
         }
     }
 
+    private fun cleanLyricsText(text: String): String? {
+        val cleanLines = text
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .lines()
+            .map { it.trim() }
+            .filter { isLyricLineValid(it) }
+
+        val result = cleanLines
+            .joinToString("\n")
+            .replace("\n{3,}".toRegex(), "\n\n")
+            .trim()
+
+        return if (result.isNotBlank()) result else null
+    }
+
+    private fun isLyricLineValid(line: String): Boolean {
+        if (line.isBlank()) return true // Сохраняем пустые строки между строфами
+        val lower = line.lowercase()
+        if (lower.matches("^\\d+\\s*contributors?$".toRegex())) return false
+        if (lower.matches("^\\d+\\s*участник.*$".toRegex())) return false
+        if (lower.startsWith("translations")) return false
+        if (lower.startsWith("перевод")) return false
+        if (lower == "embed" || lower == "copy url" || lower == "share") return false
+        if (lower.endsWith("lyrics") && line.length < 40 && !line.startsWith("[")) return false
+        if (lower.contains("you might also like")) return false
+        if (lower.contains("how to format lyrics")) return false
+        return true
+    }
+
     private fun cleanQuery(input: String): String {
         return input
-            .replace("\\(feat\\..*?\\)".toRegex(RegexOption.IGNORE_CASE), "")
+            .replace("\\(feat\\..*.*?\\)".toRegex(RegexOption.IGNORE_CASE), "")
             .replace("\\[.*?\\]".toRegex(), "")
             .replace("\\(.*?\\)".toRegex(), "")
             .replace("^\\d+[.\\s-]+".toRegex(), "")
