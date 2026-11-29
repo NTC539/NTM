@@ -10,6 +10,7 @@ import com.example.ntm.db.entity.PlaylistEntity
 import com.example.ntm.db.entity.PlaylistTrackEntity
 import com.example.ntm.db.entity.TrackWithCover
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
@@ -18,7 +19,8 @@ import java.util.UUID
 
 data class PlaylistWithTracks(
     val playlist: PlaylistEntity,
-    val tracks: List<TrackWithCover>
+    val tracks: List<TrackWithCover>,
+    val customCoverPath: String? = null
 )
 
 class PlaylistViewModel(application: Application) : AndroidViewModel(application) {
@@ -28,19 +30,47 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
 
     val allPlaylists = playlistDao.getAllPlaylists().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    fun getPlaylistDetails(playlistId: Long): StateFlow<PlaylistWithTracks?> {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allPlaylistsWithTracks: StateFlow<List<PlaylistWithTracks>> = playlistDao.getAllPlaylists()
+        .flatMapLatest { playlists ->
+            if (playlists.isEmpty()) flowOf(emptyList())
+            else {
+                val flows = playlists.map { playlist ->
+                    playlistDao.getTracksForPlaylist(playlist.id).map { tracks ->
+                        val customCoverPath = if (playlist.cover_type == 2 && playlist.cover_id != null) {
+                            coverDao.getCoverById(playlist.cover_id)?.path
+                        } else null
+                        PlaylistWithTracks(playlist, tracks, customCoverPath)
+                    }
+                }
+                combine(flows) { array -> array.toList() }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    fun getPlaylistDetails(playlistId: Long): Flow<PlaylistWithTracks?> {
         val playlistFlow = playlistDao.getPlaylistById(playlistId)
         val tracksFlow = playlistDao.getTracksForPlaylist(playlistId)
 
-        // Объединяем данные плейлиста и его треков
         return combine(playlistFlow, tracksFlow) { playlist, tracks ->
-            if (playlist != null) PlaylistWithTracks(playlist, tracks) else null
-        }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+            if (playlist != null) {
+                val customCoverPath = if (playlist.cover_type == 2 && playlist.cover_id != null) {
+                    coverDao.getCoverById(playlist.cover_id)?.path
+                } else null
+                PlaylistWithTracks(playlist, tracks, customCoverPath)
+            } else null
+        }
     }
 
     fun createPlaylist(name: String) {
         viewModelScope.launch(Dispatchers.IO) {
             playlistDao.insertPlaylist(PlaylistEntity(name = name))
+        }
+    }
+
+    fun renamePlaylist(playlist: PlaylistEntity, newName: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            playlistDao.updatePlaylist(playlist.copy(name = newName, updated_at = System.currentTimeMillis()))
         }
     }
 

@@ -1,18 +1,24 @@
 package com.example.ntm.activity
 
+import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ntm.navigation.AppNavHost
 import com.example.ntm.navigation.Destination
+import com.example.ntm.ui.viewmodel.ArtistViewModel
+import com.example.ntm.ui.viewmodel.LyricsViewModel
 import com.example.ntm.ui.viewmodel.MainViewModel
 import com.example.ntm.ui.viewmodel.PlayerViewModel
 import com.example.ntm.ui.viewmodel.PlaylistViewModel
@@ -22,6 +28,7 @@ fun MusicMainScreen() {
     val mainViewModel: MainViewModel = viewModel()
     val playerViewModel: PlayerViewModel = viewModel()
     val playlistViewModel: PlaylistViewModel = viewModel()
+    val artistViewModel: ArtistViewModel = viewModel()
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -33,6 +40,19 @@ fun MusicMainScreen() {
 
     val playerState by playerViewModel.playerState.collectAsState()
 
+    val application = LocalContext.current.applicationContext as Application
+
+    val lyricsViewModel: LyricsViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                LyricsViewModel(
+                    application = application,
+                    geniusToken = "havLpppHN_rYQqLu7eQUnu0TUCzWoHetc-3vzudNyCln0VLjWppwv2_RLnum780x"
+                )
+            }
+        }
+    )
+
     MusicMainScreenContent(
         currentRoute = currentRoute,
         showBottomBar = !isPlayerScreen,
@@ -42,10 +62,19 @@ fun MusicMainScreen() {
         onPlayPauseClick = { playerViewModel.togglePlayPause() },
         onCloseClick = { playerViewModel.stopAndClear() },
         onNavigate = { route ->
-            navController.navigate(route) {
-                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+            if (route == Destination.Home.route) {
+                navController.navigate(Destination.Home.route) {
+                    popUpTo(navController.graph.startDestinationId) {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
+                }
+            } else {
+                navController.navigate(route) {
+                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         }
     ) { innerPadding ->
@@ -54,6 +83,8 @@ fun MusicMainScreen() {
             mainViewModel = mainViewModel,
             playerViewModel = playerViewModel,
             playlistViewModel = playlistViewModel,
+            artistViewModel = artistViewModel,
+            lyricsViewModel = lyricsViewModel,
             modifier = Modifier.padding(innerPadding)
         )
     }
@@ -63,7 +94,7 @@ fun MusicMainScreen() {
 fun MusicMainScreenContent(
     currentRoute: String?,
     showBottomBar: Boolean,
-    currentTrack: com.example.ntm.data.UiTrack?, // Изменили тип
+    currentTrack: com.example.ntm.data.UiTrack?,
     isPlaying: Boolean,
     onMiniPlayerClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
@@ -91,15 +122,25 @@ fun MusicMainScreenContent(
                         tonalElevation = 0.dp
                     ) {
                         items.forEach { item ->
+                            val isSelected = if (item == Destination.Home) {
+                                currentRoute == item.route ||
+                                        currentRoute == Destination.Route.PLAYLISTS ||
+                                        currentRoute?.startsWith(Destination.Route.PLAYLIST_DETAIL) == true ||
+                                        currentRoute == Destination.Route.ARTISTS ||
+                                        currentRoute?.startsWith(Destination.Route.ARTIST_DETAIL) == true
+                            } else {
+                                currentRoute == item.route
+                            }
+
                             NavigationBarItem(
                                 icon = {
                                     Icon(
-                                        imageVector = if (currentRoute == item.route) item.selectedIcon else item.icon,
+                                        imageVector = if (isSelected) item.selectedIcon else item.icon,
                                         contentDescription = stringResource(item.titleResId)
                                     )
                                 },
                                 label = { Text(stringResource(item.titleResId)) },
-                                selected = currentRoute == item.route,
+                                selected = isSelected,
                                 onClick = { onNavigate(item.route) }
                             )
                         }

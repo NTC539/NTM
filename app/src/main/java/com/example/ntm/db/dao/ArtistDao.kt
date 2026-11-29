@@ -21,6 +21,9 @@ interface ArtistDao {
     @Query("SELECT * FROM artists WHERE id = :id")
     suspend fun getArtistById(id: Long): ArtistEntity?
 
+    @Query("SELECT * FROM artists WHERE id = :id")
+    fun getArtistByIdFlow(id: Long): Flow<ArtistEntity?>
+
     @Query("SELECT * FROM artists WHERE name = :name LIMIT 1")
     suspend fun getArtistByName(name: String): ArtistEntity?
 }

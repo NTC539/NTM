@@ -34,6 +34,10 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE artist_id = :artistId AND is_missing = 0 ORDER BY album_id, title ASC")
     fun getTracksByArtist(artistId: Long): Flow<List<TrackEntity>>
 
+    @Transaction
+    @Query("SELECT * FROM tracks WHERE artist_id = :artistId AND is_missing = 0 ORDER BY title ASC")
+    fun getTracksWithCoverByArtist(artistId: Long): Flow<List<TrackWithCover>>
+
     @Query("SELECT * FROM tracks WHERE album_id = :albumId AND is_missing = 0 ORDER BY title ASC")
     fun getTracksByAlbum(albumId: Long): Flow<List<TrackEntity>>
 

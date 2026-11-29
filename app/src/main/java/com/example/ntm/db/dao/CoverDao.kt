@@ -13,4 +13,7 @@ interface CoverDao {
 
     @Query("SELECT * FROM covers WHERE hash = :hash LIMIT 1")
     suspend fun getCoverByHash(hash: String): CoverEntity?
+
+    @Query("SELECT * FROM covers WHERE id = :id LIMIT 1")
+    suspend fun getCoverById(id: Long): CoverEntity?
 }

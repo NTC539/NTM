@@ -31,5 +31,6 @@ sealed class Destination(
         const val PLAYLISTS = "playlists"
         const val ARTISTS = "artists"
         const val PLAYLIST_DETAIL = "playlist_detail"
+        const val ARTIST_DETAIL = "artist_detail"
     }
 }
