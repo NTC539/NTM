@@ -9,23 +9,12 @@ import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
-import io.ktor.http.*
 import io.ktor.serialization.gson.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.TextNode
-
-// Модель для lyrics.ovh
-data class OvhLyricsResponse(val lyrics: String? = null)
-
-// Модели для LRCLIB
-data class LrclibResponse(
-    val id: Long? = null,
-    val plainLyrics: String? = null,
-    val syncedLyrics: String? = null
-)
 
 class LyricsRepository(
     private val context: Context,
@@ -44,7 +33,7 @@ class LyricsRepository(
         val cleanArtist = cleanQuery(artist)
         val cleanTitle = cleanQuery(title)
 
-        // 1. Пробуем загрузить через Genius (API + Web Scrape / Embed)
+        // Загрузка строго через Genius (API + Web Scrape / Embed)
         Log.d("GeniusDebug", "Запрос к Genius для: '$cleanArtist' - '$cleanTitle'")
         val geniusLyrics = tryFetchFromGenius(cleanArtist, cleanTitle)
             ?: if (cleanArtist != artist || cleanTitle != title) tryFetchFromGenius(artist, title) else null
@@ -54,27 +43,7 @@ class LyricsRepository(
             return@withContext geniusLyrics
         }
 
-        // 2. Если Genius не дал результатов или был заблокирован — идем в LRCLIB
-        Log.d("GeniusDebug", "Genius не вернул текст. Пробуем LRCLIB...")
-        val lrclibLyrics = tryFetchFromLrclib(cleanArtist, cleanTitle)
-            ?: if (cleanArtist != artist || cleanTitle != title) tryFetchFromLrclib(artist, title) else null
-
-        if (!lrclibLyrics.isNullOrBlank()) {
-            Log.d("GeniusDebug", "Текст найден через LRCLIB!")
-            return@withContext lrclibLyrics
-        }
-
-        // 3. Если LRCLIB не помог — идем в lyrics.ovh
-        Log.d("GeniusDebug", "LRCLIB не сработал. Пробуем lyrics.ovh...")
-        val ovhLyrics = tryFetchFromOvh(cleanArtist, cleanTitle)
-            ?: if (cleanArtist != artist || cleanTitle != title) tryFetchFromOvh(artist, title) else null
-
-        if (!ovhLyrics.isNullOrBlank()) {
-            Log.d("GeniusDebug", "Текст найден через lyrics.ovh!")
-            return@withContext ovhLyrics
-        }
-
-        Log.w("GeniusDebug", "Текст песни не найден ни в одном источнике.")
+        Log.w("GeniusDebug", "Текст песни не найден на Genius.")
         return@withContext null
     }
 
@@ -92,7 +61,7 @@ class LyricsRepository(
 
             Log.d("GeniusDebug", "Найдена песня на Genius: $songUrl (ID: $songId)")
 
-            // Способ 1: Embed JS (часто обходит Cloudflare 403)
+            // Способ 1: Embed JS (обходит Cloudflare 403)
             val embedLyrics = tryFetchFromGeniusEmbed(songId)
             if (!embedLyrics.isNullOrBlank()) {
                 return embedLyrics
@@ -158,16 +127,20 @@ class LyricsRepository(
     }
 
     private fun extractLyricsFromDoc(doc: Document): String? {
-        // Удаляем технические элементы, заголовки страницы и футеры с "Contributors"
+        // Удаляем технические элементы (скрипты, сайдбары, футеры, служебную шапку)
         doc.select(
             "script, style, header, footer, .rg_embed_header, .rg_embed_footer, " +
-                    "[class*=Header], [class*=Sidebar], [class*=Footer], [class*=Title], [class*=Meta]"
+                    "[class*=LyricsHeader], [class*=Sidebar], [class*=Footer], [class*=Share], [class*=Metadata]"
         ).remove()
 
-        // Контейнеры Genius с текстом песни (современные и старые версии)
-        val lyricNodes = doc.select(
-            "div[data-lyrics-container=true], div[class^=Lyrics__Container], div.lyrics, div.rg_embed_body"
-        )
+        // Извлекаем только внутренние узлы текста (div[data-lyrics-container=true]), избегая внешних оберток с метаданными
+        val primaryNodes = doc.select("div[data-lyrics-container=true]")
+        val lyricNodes = if (primaryNodes.isNotEmpty()) {
+            primaryNodes
+        } else {
+            doc.select("div.rg_embed_body, div.lyrics")
+        }
+
         if (lyricNodes.isEmpty()) return null
 
         val sb = StringBuilder()
@@ -181,7 +154,7 @@ class LyricsRepository(
 
             val cleanLines = textWithNewlines
                 .lines()
-                .map { it.trim() }
+                .map { sanitizeLine(it) }
                 .filter { line -> isLyricLineValid(line) }
 
             val cleanText = cleanLines.joinToString("\n")
@@ -193,55 +166,12 @@ class LyricsRepository(
         return cleanLyricsText(sb.toString())
     }
 
-    private suspend fun tryFetchFromLrclib(artist: String, title: String): String? {
-        return try {
-            val response: LrclibResponse = client.get("https://lrclib.net/api/get") {
-                parameter("artist_name", artist)
-                parameter("track_name", title)
-            }.body()
-
-            formatLrclibResponse(response) ?: run {
-                val searchList: List<LrclibResponse> = client.get("https://lrclib.net/api/search") {
-                    parameter("q", if (artist.isBlank()) title else "$artist $title")
-                }.body()
-                searchList.firstNotNullOfOrNull { formatLrclibResponse(it) }
-            }
-        } catch (e: Exception) {
-            Log.d("GeniusDebug", "Ошибка LRCLIB: ${e.message}")
-            null
-        }
-    }
-
-    private fun formatLrclibResponse(response: LrclibResponse): String? {
-        val raw = when {
-            !response.plainLyrics.isNullOrBlank() -> response.plainLyrics
-            !response.syncedLyrics.isNullOrBlank() -> response.syncedLyrics.replace("\\[\\d{2}:\\d{2}\\.\\d{2,3}\\]".toRegex(), "")
-            else -> null
-        } ?: return null
-
-        return cleanLyricsText(raw)
-    }
-
-    private suspend fun tryFetchFromOvh(artist: String, title: String): String? {
-        return try {
-            val response: OvhLyricsResponse = client.get("https://api.lyrics.ovh/v1") {
-                url {
-                    appendPathSegments(artist, title)
-                }
-            }.body()
-            response.lyrics?.let { cleanLyricsText(it) }
-        } catch (e: Exception) {
-            Log.d("GeniusDebug", "Ошибка lyrics.ovh: ${e.message}")
-            null
-        }
-    }
-
     private fun cleanLyricsText(text: String): String? {
         val cleanLines = text
             .replace("\r\n", "\n")
             .replace("\r", "\n")
             .lines()
-            .map { it.trim() }
+            .map { sanitizeLine(it) }
             .filter { isLyricLineValid(it) }
 
         val result = cleanLines
@@ -252,17 +182,32 @@ class LyricsRepository(
         return if (result.isNotBlank()) result else null
     }
 
+    private fun sanitizeLine(line: String): String {
+        var clean = line.trim()
+        if (clean.matches("^\\d+\\s*contributors?.*".toRegex(RegexOption.IGNORE_CASE))) {
+            clean = clean.replace("^\\d+\\s*contributors?\\s*(lyrics|translations)?".toRegex(RegexOption.IGNORE_CASE), "").trim()
+        }
+        if (clean.matches("^\\d+\\s*участник.*".toRegex(RegexOption.IGNORE_CASE))) {
+            clean = clean.replace("^\\d+\\s*участник(ов|а|и)?\\s*(lyrics|перевод)?".toRegex(RegexOption.IGNORE_CASE), "").trim()
+        }
+        return clean
+    }
+
     private fun isLyricLineValid(line: String): Boolean {
-        if (line.isBlank()) return true // Сохраняем пустые строки между строфами
-        val lower = line.lowercase()
+        if (line.isBlank()) return true // Сохраняем пустые строки между куплетами
+
+        // Заголовки разделов в квадратных скобках ([Куплет 1], [Verse 1], [Chorus] и т.д.) всегда действительны
+        if (line.startsWith("[") && line.contains("]")) return true
+
+        val lower = line.lowercase().trim()
         if (lower.matches("^\\d+\\s*contributors?$".toRegex())) return false
         if (lower.matches("^\\d+\\s*участник.*$".toRegex())) return false
-        if (lower.startsWith("translations")) return false
-        if (lower.startsWith("перевод")) return false
+        if (lower.startsWith("translations") || lower.startsWith("перевод")) return false
         if (lower == "embed" || lower == "copy url" || lower == "share") return false
-        if (lower.endsWith("lyrics") && line.length < 40 && !line.startsWith("[")) return false
         if (lower.contains("you might also like")) return false
         if (lower.contains("how to format lyrics")) return false
+        if (lower.endsWith("lyrics") && line.length < 50) return false
+
         return true
     }
 
