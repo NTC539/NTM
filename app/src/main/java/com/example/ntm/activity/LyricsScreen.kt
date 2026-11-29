@@ -39,11 +39,37 @@ fun LyricsScreen(
 
     var isEditing by remember { mutableStateOf(false) }
     var editableText by remember { mutableStateOf("") }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(lyricsEntity) {
         if (!isEditing) {
             editableText = lyricsEntity?.text ?: ""
         }
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Удаление текста") },
+            text = { Text("Вы действительно хотите удалить текст этой песни?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        lyricsViewModel.deleteLyrics(track.id)
+                        editableText = ""
+                        isEditing = false
+                        showDeleteDialog = false
+                    }
+                ) {
+                    Text("Удалить", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -71,11 +97,7 @@ fun LyricsScreen(
                     Text(track.artistName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
                 if (!lyricsEntity?.text.isNullOrBlank()) {
-                    IconButton(onClick = {
-                        lyricsViewModel.deleteLyrics(track.id)
-                        editableText = ""
-                        isEditing = false
-                    }) {
+                    IconButton(onClick = { showDeleteDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Удалить текст",
@@ -126,22 +148,6 @@ fun LyricsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Ручной ввод")
                 }
-                if (!lyricsEntity?.text.isNullOrBlank()) {
-                    OutlinedButton(
-                        onClick = {
-                            lyricsViewModel.deleteLyrics(track.id)
-                            editableText = ""
-                            isEditing = false
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Удалить текст", modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Удалить")
-                    }
-                }
             }
 
             if (error != null) {
@@ -167,11 +173,7 @@ fun LyricsScreen(
                 ) {
                     if (!lyricsEntity?.text.isNullOrBlank()) {
                         OutlinedButton(
-                            onClick = {
-                                lyricsViewModel.deleteLyrics(track.id)
-                                editableText = ""
-                                isEditing = false
-                            },
+                            onClick = { showDeleteDialog = true },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
