@@ -32,6 +32,7 @@ class ArtistViewModel(application: Application) : AndroidViewModel(application) 
                 combine(flows) { array -> array.toList() }
             }
         }
+        .map { list -> list.filter { it.tracks.isNotEmpty() } }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun getArtistDetails(artistId: Long): Flow<ArtistWithTracks?> {

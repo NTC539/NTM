@@ -20,10 +20,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         db.coverDao(), db.scanPathDao(), db.excludedPathDao()
     )
 
-    // Добавляем .debounce(500) и импорт FlowPreview
-    @OptIn(FlowPreview::class)
     val tracksWithCovers = db.trackDao().getAllTracksWithCover()
-        .debounce(500)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val scanPaths = db.scanPathDao().getAllPaths().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())

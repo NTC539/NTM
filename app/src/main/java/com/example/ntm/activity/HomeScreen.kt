@@ -49,6 +49,7 @@ fun HomeScreen(
     val tracks by viewModel.tracksWithCovers.collectAsState()
     val isScanning by viewModel.isScanning.collectAsState()
     var trackToAddToPlaylist by remember { mutableStateOf<TrackWithCover?>(null) }
+    var selectedTrackForArtistPicker by remember { mutableStateOf<TrackWithCover?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -141,8 +142,14 @@ fun HomeScreen(
                     onAddToPlaylistClick = if (playlistViewModel != null) {
                         { trackToAddToPlaylist = trackWithCover }
                     } else null,
-                    onArtistClick = if (trackWithCover.artist != null) {
-                        { navController?.navigate("${Destination.Route.ARTIST_DETAIL}/${trackWithCover.artist.id}") }
+                    onArtistClick = if (trackWithCover.artists.isNotEmpty()) {
+                        {
+                            if (trackWithCover.artists.size == 1) {
+                                navController?.navigate("${Destination.Route.ARTIST_DETAIL}/${trackWithCover.artists.first().id}")
+                            } else {
+                                selectedTrackForArtistPicker = trackWithCover
+                            }
+                        }
                     } else null
                 )
             }
@@ -153,6 +160,32 @@ fun HomeScreen(
                 trackId = trackToAddToPlaylist!!.track.id,
                 playlistViewModel = playlistViewModel,
                 onDismiss = { trackToAddToPlaylist = null }
+            )
+        }
+
+        selectedTrackForArtistPicker?.let { trackWithCover ->
+            AlertDialog(
+                onDismissRequest = { selectedTrackForArtistPicker = null },
+                title = { Text("Выберите артиста") },
+                text = {
+                    Column {
+                        trackWithCover.artists.forEach { artist ->
+                            TextButton(
+                                onClick = {
+                                    val artistId = artist.id
+                                    selectedTrackForArtistPicker = null
+                                    navController?.navigate("${Destination.Route.ARTIST_DETAIL}/$artistId")
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(artist.name)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { selectedTrackForArtistPicker = null }) { Text("Отмена") }
+                }
             )
         }
     }
@@ -167,7 +200,7 @@ fun TrackItem(
 ) {
     val context = LocalContext.current
     val track = trackWithCover.track
-    val artistName = trackWithCover.artist?.name ?: "Неизвестный исполнитель"
+    val artistName = trackWithCover.artistsDisplay
     val coverPath = trackWithCover.cover?.path
     var showMenu by remember { mutableStateOf(false) }
 

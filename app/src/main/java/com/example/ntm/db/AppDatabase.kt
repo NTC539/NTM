@@ -14,6 +14,7 @@ import com.example.ntm.db.entity.*
         AlbumEntity::class,
         SourceEntity::class,
         TrackEntity::class,
+        TrackArtistEntity::class,
         LyricEntity::class,
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
@@ -23,7 +24,7 @@ import com.example.ntm.db.entity.*
         ExcludedPathEntity::class,
         ScanPathEntity::class
     ],
-    version = 3, // Увеличили версию, так как изменили структуру
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -48,7 +49,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "ntm_music_database"
                 )
-                    .fallbackToDestructiveMigration() // Пока используем это, чтобы не писать миграции
+                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance

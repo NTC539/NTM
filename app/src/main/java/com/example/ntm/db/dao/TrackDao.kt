@@ -1,6 +1,7 @@
 package com.example.ntm.db.dao
 
 import androidx.room.*
+import com.example.ntm.db.entity.TrackArtistEntity
 import com.example.ntm.db.entity.TrackEntity
 import com.example.ntm.db.entity.TrackWithCover
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,12 @@ interface TrackDao {
     @Delete
     suspend fun delete(track: TrackEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrackArtists(trackArtists: List<TrackArtistEntity>)
+
+    @Query("DELETE FROM track_artists WHERE track_id = :trackId")
+    suspend fun deleteTrackArtists(trackId: Long)
+
     @Query("SELECT * FROM tracks WHERE is_missing = 0 ORDER BY title ASC")
     fun getAllTracks(): Flow<List<TrackEntity>>
 
@@ -31,11 +38,21 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE path = :path LIMIT 1")
     suspend fun getTrackByPath(path: String): TrackEntity?
 
-    @Query("SELECT * FROM tracks WHERE artist_id = :artistId AND is_missing = 0 ORDER BY album_id, title ASC")
+    @Query("""
+        SELECT DISTINCT tracks.* FROM tracks
+        INNER JOIN track_artists ON tracks.id = track_artists.track_id
+        WHERE track_artists.artist_id = :artistId AND tracks.is_missing = 0
+        ORDER BY tracks.album_id, tracks.title ASC
+    """)
     fun getTracksByArtist(artistId: Long): Flow<List<TrackEntity>>
 
     @Transaction
-    @Query("SELECT * FROM tracks WHERE artist_id = :artistId AND is_missing = 0 ORDER BY title ASC")
+    @Query("""
+        SELECT DISTINCT tracks.* FROM tracks
+        INNER JOIN track_artists ON tracks.id = track_artists.track_id
+        WHERE track_artists.artist_id = :artistId AND tracks.is_missing = 0
+        ORDER BY tracks.title ASC
+    """)
     fun getTracksWithCoverByArtist(artistId: Long): Flow<List<TrackWithCover>>
 
     @Query("SELECT * FROM tracks WHERE album_id = :albumId AND is_missing = 0 ORDER BY title ASC")

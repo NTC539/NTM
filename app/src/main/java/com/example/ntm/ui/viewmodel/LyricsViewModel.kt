@@ -13,7 +13,6 @@ import kotlinx.coroutines.launch
 class LyricsViewModel(application: Application, geniusToken: String) : AndroidViewModel(application) {
     private val lyricDao = AppDatabase.getDatabase(application).lyricDao()
 
-    // Передаем context в репозиторий
     private val repository = LyricsRepository(application.applicationContext, geniusToken)
 
     private val _isLoading = MutableStateFlow(false)

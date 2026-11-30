@@ -53,12 +53,13 @@ fun SearchScreen(
     val allArtists by artistViewModel.allArtistsWithTracks.collectAsState()
     val allPlaylists by playlistViewModel.allPlaylistsWithTracks.collectAsState()
     var trackToAddToPlaylist by remember { mutableStateOf<TrackWithCover?>(null) }
+    var selectedTrackForArtistPicker by remember { mutableStateOf<TrackWithCover?>(null) }
 
     val filteredTracks = remember(searchQuery, allTracks) {
         if (searchQuery.isBlank()) emptyList()
-        else allTracks.filter {
-            it.track.title.contains(searchQuery, ignoreCase = true) ||
-            (it.artist?.name?.contains(searchQuery, ignoreCase = true) == true)
+        else allTracks.filter { trackWithCover ->
+            trackWithCover.track.title.contains(searchQuery, ignoreCase = true) ||
+            trackWithCover.artists.any { artist -> artist.name.contains(searchQuery, ignoreCase = true) }
         }
     }
 
@@ -148,8 +149,14 @@ fun SearchScreen(
                                 navController?.navigate(Destination.Route.PLAYER)
                             },
                             onAddToPlaylistClick = { trackToAddToPlaylist = trackWithCover },
-                            onArtistClick = if (trackWithCover.artist != null) {
-                                { navController?.navigate("${Destination.Route.ARTIST_DETAIL}/${trackWithCover.artist.id}") }
+                            onArtistClick = if (trackWithCover.artists.isNotEmpty()) {
+                                {
+                                    if (trackWithCover.artists.size == 1) {
+                                        navController?.navigate("${Destination.Route.ARTIST_DETAIL}/${trackWithCover.artists.first().id}")
+                                    } else {
+                                        selectedTrackForArtistPicker = trackWithCover
+                                    }
+                                }
                             } else null
                         )
                     }
@@ -181,6 +188,32 @@ fun SearchScreen(
             trackId = trackWithCover.track.id,
             playlistViewModel = playlistViewModel,
             onDismiss = { trackToAddToPlaylist = null }
+        )
+    }
+
+    selectedTrackForArtistPicker?.let { trackWithCover ->
+        AlertDialog(
+            onDismissRequest = { selectedTrackForArtistPicker = null },
+            title = { Text("Выберите артиста") },
+            text = {
+                Column {
+                    trackWithCover.artists.forEach { artist ->
+                        TextButton(
+                            onClick = {
+                                val artistId = artist.id
+                                selectedTrackForArtistPicker = null
+                                navController?.navigate("${Destination.Route.ARTIST_DETAIL}/$artistId")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(artist.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedTrackForArtistPicker = null }) { Text("Отмена") }
+            }
         )
     }
 }

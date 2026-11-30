@@ -258,7 +258,7 @@ fun PlaylistDetailScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(trackWithCover.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    trackWithCover.artist?.name ?: "Неизвестный исполнитель",
+                                    trackWithCover.artistsDisplay,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -359,7 +359,7 @@ fun PlaylistDetailScreen(
         val availableTracks = allLibraryTracks.filter { it.track.id !in existingIds && (
             searchQuery.isBlank() ||
             it.track.title.contains(searchQuery, ignoreCase = true) ||
-            (it.artist?.name?.contains(searchQuery, ignoreCase = true) == true)
+            it.artists.any { artist -> artist.name.contains(searchQuery, ignoreCase = true) }
         ) }
 
         AlertDialog(
@@ -400,7 +400,7 @@ fun PlaylistDetailScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(trackWithCover.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            trackWithCover.artist?.name ?: "Неизвестный исполнитель",
+                                            trackWithCover.artistsDisplay,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,

@@ -27,7 +27,6 @@ class MediaScanner(
 
     suspend fun scanMediaStore(): Boolean = withContext(Dispatchers.IO) {
         val activePaths = scanPathDao.getActivePaths().map { it.path }
-        // Если пути не заданы, сканируем стандартную папку Music
         val pathsToScan = if (activePaths.isEmpty()) {
             listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).absolutePath)
         } else activePaths
@@ -73,7 +72,7 @@ class MediaScanner(
                     if (!isInScanPath || isExcluded) continue
 
                     val title = cursor.getString(titleCol) ?: "Unknown"
-                    val artistName = cursor.getString(artistCol) ?: "Unknown Artist"
+                    val rawArtistName = cursor.getString(artistCol) ?: "Unknown Artist"
                     val albumName = cursor.getString(albumCol) ?: "Unknown Album"
                     val mime = cursor.getString(mimeCol)
                     val dateAdded = cursor.getLong(dateAddedCol) * 1000
@@ -86,15 +85,22 @@ class MediaScanner(
                         continue
                     }
 
-                    val artistId = getOrCreateArtist(artistName)
-                    val albumId = getOrCreateAlbum(albumName, artistId)
+                    // Разделение нескольких исполнителей через запятую
+                    val artistNames = rawArtistName
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .ifEmpty { listOf("Unknown Artist") }
+
+                    val artistIds = artistNames.map { getOrCreateArtist(it) }
+                    val primaryArtistId = artistIds.first()
+                    val albumId = getOrCreateAlbum(albumName, primaryArtistId)
                     val coverId = extractAndSaveCover(path, sysAlbumId)
 
                     val track = TrackEntity(
                         id = existingTrack?.id ?: 0,
                         path = path,
                         title = title,
-                        artist_id = artistId,
                         album_id = albumId,
                         mime_type = mime,
                         cover_id = coverId ?: existingTrack?.cover_id,
@@ -104,13 +110,20 @@ class MediaScanner(
                         is_missing = false
                     )
 
-                    if (existingTrack == null) {
-                        val newId = trackDao.insert(track)
-                        foundTrackIds.add(newId)
+                    val trackId = if (existingTrack == null) {
+                        trackDao.insert(track)
                     } else {
                         trackDao.update(track)
-                        foundTrackIds.add(track.id)
+                        existingTrack.id
                     }
+                    foundTrackIds.add(trackId)
+
+                    // Привязка трека ко всем его исполнителям
+                    trackDao.deleteTrackArtists(trackId)
+                    val crossRefs = artistIds.map { artistId ->
+                        TrackArtistEntity(track_id = trackId, artist_id = artistId)
+                    }
+                    trackDao.insertTrackArtists(crossRefs)
                 }
             }
 

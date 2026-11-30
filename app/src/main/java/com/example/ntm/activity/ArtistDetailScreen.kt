@@ -220,7 +220,7 @@ fun ArtistDetailScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(trackWithCover.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    artist.name,
+                                    trackWithCover.artistsDisplay,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

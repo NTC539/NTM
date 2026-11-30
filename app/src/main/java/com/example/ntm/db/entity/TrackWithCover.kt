@@ -1,6 +1,7 @@
 package com.example.ntm.db.entity
 
 import androidx.room.Embedded
+import androidx.room.Junction
 import androidx.room.Relation
 
 data class TrackWithCover(
@@ -12,8 +13,16 @@ data class TrackWithCover(
     val cover: CoverEntity?,
 
     @Relation(
-        parentColumn = "artist_id",
-        entityColumn = "id"
+        parentColumn = "id",
+        entityColumn = "id",
+        associateBy = Junction(
+            value = TrackArtistEntity::class,
+            parentColumn = "track_id",
+            entityColumn = "artist_id"
+        )
     )
-    val artist: ArtistEntity?
-)
+    val artists: List<ArtistEntity> = emptyList()
+) {
+    val artistsDisplay: String
+        get() = artists.joinToString(", ") { it.name }.ifEmpty { "Неизвестный исполнитель" }
+}

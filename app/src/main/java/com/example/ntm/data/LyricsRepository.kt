@@ -37,8 +37,20 @@ class LyricsRepository(
 
         // Загрузка строго через Genius (API + Web Scrape / Embed)
         Log.d("GeniusDebug", "Запрос к Genius для: '$cleanArtist' - '$cleanTitle'")
-        val geniusLyrics = tryFetchFromGenius(cleanArtist, cleanTitle)
-            ?: if (cleanArtist != artist || cleanTitle != title) tryFetchFromGenius(artist, title) else null
+        var geniusLyrics = tryFetchFromGenius(cleanArtist, cleanTitle)
+
+        // Если исполнителей несколько через запятую и поиск по всем не увенчался успехом, пробуем первого исполнителя
+        if (geniusLyrics.isNullOrBlank() && artist.contains(",")) {
+            val primaryArtist = cleanQuery(artist.split(",").first())
+            if (primaryArtist.isNotBlank() && primaryArtist != cleanArtist) {
+                Log.d("GeniusDebug", "Пробуем основного артиста: '$primaryArtist'")
+                geniusLyrics = tryFetchFromGenius(primaryArtist, cleanTitle)
+            }
+        }
+
+        if (geniusLyrics.isNullOrBlank() && (cleanArtist != artist || cleanTitle != title)) {
+            geniusLyrics = tryFetchFromGenius(artist, title)
+        }
 
         if (!geniusLyrics.isNullOrBlank()) {
             Log.d("GeniusDebug", "Текст найден через Genius!")

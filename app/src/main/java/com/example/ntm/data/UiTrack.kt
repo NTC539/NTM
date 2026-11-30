@@ -14,7 +14,7 @@ fun TrackWithCover.toUiTrack(): UiTrack {
     return UiTrack(
         id = track.id,
         title = track.title,
-        artistName = artist?.name ?: "Неизвестный исполнитель",
+        artistName = artistsDisplay,
         path = track.path,
         coverPath = cover?.path
     )

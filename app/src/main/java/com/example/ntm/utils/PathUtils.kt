@@ -14,7 +14,6 @@ object PathUtils {
                 val primaryStorage = Environment.getExternalStorageDirectory().absolutePath
                 if (relativePath.isEmpty()) primaryStorage else "$primaryStorage/$relativePath"
             } else {
-                // Для SD-карт и других хранилищ преобразование сложнее, возвращаем null
                 null
             }
         } catch (e: Exception) {
