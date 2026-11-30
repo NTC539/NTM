@@ -18,6 +18,9 @@ interface ArtistDao {
     @Query("SELECT * FROM artists ORDER BY name ASC")
     fun getAllArtists(): Flow<List<ArtistEntity>>
 
+    @Query("SELECT * FROM artists ORDER BY name ASC")
+    suspend fun getAllArtistsList(): List<ArtistEntity>
+
     @Query("SELECT * FROM artists WHERE id = :id")
     suspend fun getArtistById(id: Long): ArtistEntity?
 

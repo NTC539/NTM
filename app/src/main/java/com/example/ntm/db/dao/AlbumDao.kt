@@ -15,6 +15,9 @@ interface AlbumDao {
     @Query("SELECT * FROM albums ORDER BY title ASC")
     fun getAllAlbums(): Flow<List<AlbumEntity>>
 
+    @Query("SELECT * FROM albums ORDER BY title ASC")
+    suspend fun getAllAlbumsList(): List<AlbumEntity>
+
     @Query("SELECT * FROM albums WHERE id = :id")
     suspend fun getAlbumById(id: Long): AlbumEntity?
 

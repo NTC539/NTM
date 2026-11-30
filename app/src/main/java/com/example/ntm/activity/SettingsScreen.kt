@@ -1,6 +1,7 @@
 package com.example.ntm.activity
 
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,11 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ntm.R
+import com.example.ntm.server.MusicServerService
 import com.example.ntm.ui.viewmodel.MainViewModel
+import com.example.ntm.utils.NetworkUtils
 import com.example.ntm.utils.PathUtils
 
 enum class SettingsCategory {
-    MAIN, STORAGE
+    MAIN, STORAGE, STREAMING
 }
 
 @Composable
@@ -51,6 +54,11 @@ fun SettingsScreen(
                 onBackClick = { currentCategory = SettingsCategory.MAIN }
             )
         }
+        SettingsCategory.STREAMING -> {
+            StreamingServerSettingsContent(
+                onBackClick = { currentCategory = SettingsCategory.MAIN }
+            )
+        }
     }
 }
 
@@ -61,7 +69,7 @@ private fun SettingsMainContent(
     val options = listOf(
         SettingsOption(R.string.settings_appearance, Icons.Outlined.Palette) {  },
         SettingsOption(R.string.settings_storage_title, Icons.Outlined.Storage) { onCategoryClick(SettingsCategory.STORAGE) },
-        SettingsOption(R.string.settings_sync, Icons.Outlined.Sync) {  },
+        SettingsOption("Локальный стриминг-сервер", Icons.Outlined.WifiTethering) { onCategoryClick(SettingsCategory.STREAMING) },
         SettingsOption(R.string.settings_about, Icons.Outlined.Info) {  }
     )
 
@@ -82,7 +90,7 @@ private fun SettingsMainContent(
                     Icon(option.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
-                        text = stringResource(option.titleResId),
+                        text = option.getTitle(LocalContext.current),
                         color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f)
@@ -98,6 +106,94 @@ private fun SettingsMainContent(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun StreamingServerSettingsContent(
+    onBackClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var isRunning by remember { mutableStateOf(MusicServerService.isRunning) }
+    val ip = remember { NetworkUtils.getLocalIpAddress(context) ?: "127.0.0.1" }
+    val serverUrl = "http://$ip:8080"
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBackClick) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = MaterialTheme.colorScheme.onBackground)
+            }
+            Text(
+                text = "Локальный стриминг-сервер",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        Column(modifier = Modifier.padding(16.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Статус сервера", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (isRunning) "Работает в локальной сети" else "Остановлен",
+                                color = if (isRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        Switch(
+                            checked = isRunning,
+                            onCheckedChange = { checked ->
+                                val intent = Intent(context, MusicServerService::class.java)
+                                if (checked) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                        context.startForegroundService(intent)
+                                    } else {
+                                        context.startService(intent)
+                                    }
+                                } else {
+                                    context.stopService(intent)
+                                }
+                                isRunning = checked
+                            }
+                        )
+                    }
+
+                    if (isRunning) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("Адрес для доступа в сети Wi-Fi:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(serverUrl, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("Доступные API эндпоинты:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("• GET $serverUrl/api/tracks — список всех треков (JSON)", style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("• GET $serverUrl/api/tracks/{id} — информация о треке", style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("• GET $serverUrl/api/tracks/{id}/stream — стриминг аудио (HTTP Range)", style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("• GET $serverUrl/api/albums — список альбомов", style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("• GET $serverUrl/api/artists — список исполнителей", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -139,7 +235,6 @@ private fun StorageSettingsContent(
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Верхняя панель с кнопкой "Назад"
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -213,7 +308,15 @@ data class SettingsOption(
     val titleResId: Int,
     val icon: ImageVector,
     val onClick: () -> Unit
-)
+) {
+    constructor(titleText: String, icon: ImageVector, onClick: () -> Unit) : this(0, icon, onClick) {
+        this.titleText = titleText
+    }
+    var titleText: String? = null
+    fun getTitle(context: android.content.Context): String {
+        return titleText ?: context.getString(titleResId)
+    }
+}
 
 @Composable
 private fun SectionHeader(title: String, onAddClick: () -> Unit) {
