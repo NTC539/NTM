@@ -1,8 +1,11 @@
 package com.example.ntm.activity
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -116,8 +119,21 @@ private fun StreamingServerSettingsContent(
 ) {
     val context = LocalContext.current
     var isRunning by remember { mutableStateOf(MusicServerService.isRunning) }
-    val ip = remember { NetworkUtils.getLocalIpAddress(context) ?: "127.0.0.1" }
+    // Fetch IP dynamically so network changes are reflected immediately
+    val ip = NetworkUtils.getLocalIpAddress(context) ?: "127.0.0.1"
     val serverUrl = "http://$ip:8080"
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        val intent = Intent(context, MusicServerService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(intent)
+        } else {
+            context.startService(intent)
+        }
+        isRunning = true
+    }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
@@ -159,15 +175,22 @@ private fun StreamingServerSettingsContent(
                             onCheckedChange = { checked ->
                                 val intent = Intent(context, MusicServerService::class.java)
                                 if (checked) {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                        context.startForegroundService(intent)
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
-                                        context.startService(intent)
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            context.startForegroundService(intent)
+                                        } else {
+                                            context.startService(intent)
+                                        }
+                                        isRunning = true
                                     }
                                 } else {
                                     context.stopService(intent)
+                                    isRunning = false
                                 }
-                                isRunning = checked
                             }
                         )
                     }

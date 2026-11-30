@@ -1,18 +1,23 @@
 package com.example.ntm.server
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.example.ntm.R
 import com.example.ntm.utils.NetworkUtils
 
 class MusicServerService : Service() {
     private var musicServer: MusicStreamServer? = null
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     companion object {
         const val CHANNEL_ID = "MusicServerChannel"
@@ -24,6 +29,7 @@ class MusicServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        registerNetworkCallback()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -33,6 +39,12 @@ class MusicServerService : Service() {
             isRunning = true
         }
 
+        updateNotification()
+
+        return START_STICKY
+    }
+
+    private fun updateNotification() {
         val ip = NetworkUtils.getLocalIpAddress(this) ?: "127.0.0.1"
         val serverUrl = "http://$ip:8080"
 
@@ -44,11 +56,51 @@ class MusicServerService : Service() {
             .build()
 
         startForeground(NOTIFICATION_ID, notification)
+    }
 
-        return START_STICKY
+    private fun registerNetworkCallback() {
+        try {
+            connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+
+            networkCallback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    updateNotification()
+                }
+
+                override fun onLost(network: Network) {
+                    updateNotification()
+                }
+
+                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                    updateNotification()
+                }
+            }
+
+            networkCallback?.let {
+                connectivityManager?.registerNetworkCallback(request, it)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        try {
+            networkCallback?.let {
+                connectivityManager?.unregisterNetworkCallback(it)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        networkCallback = null
+        connectivityManager = null
     }
 
     override fun onDestroy() {
+        unregisterNetworkCallback()
         musicServer?.stop()
         musicServer = null
         isRunning = false
