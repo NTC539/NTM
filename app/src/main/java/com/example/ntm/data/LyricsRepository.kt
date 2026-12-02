@@ -26,7 +26,6 @@ class LyricsRepository(
         install(ContentNegotiation) {
             gson {
                 setPrettyPrinting()
-                setLenient()
             }
         }
     }
