@@ -29,7 +29,7 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE is_missing = 0 ORDER BY title ASC")
     fun getAllTracks(): Flow<List<TrackEntity>>
 
-    @Query("SELECT * FROM tracks WHERE is_missing = 0 AND (title LIKE '%' || :query || '%' OR genre LIKE '%' || :query || '%') ORDER BY title ASC")
+    @Query("SELECT * FROM tracks WHERE is_missing = 0 AND title LIKE '%' || :query || '%' ORDER BY title ASC")
     fun searchTracks(query: String): Flow<List<TrackEntity>>
 
     @Query("SELECT * FROM tracks WHERE id = :id")

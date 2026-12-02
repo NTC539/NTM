@@ -98,6 +98,7 @@ class MusicStreamServer(private val context: Context, private val port: Int = 80
                             val end = if (parts.size > 1 && parts[1].isNotEmpty()) {
                                 parts[1].toLongOrNull() ?: (fileLength - 1)
                             } else {
+
                                 fileLength - 1
                             }
 

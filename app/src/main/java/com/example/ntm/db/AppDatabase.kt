@@ -12,7 +12,6 @@ import com.example.ntm.db.entity.*
         ArtistEntity::class,
         CoverEntity::class,
         AlbumEntity::class,
-        SourceEntity::class,
         TrackEntity::class,
         TrackArtistEntity::class,
         LyricEntity::class,

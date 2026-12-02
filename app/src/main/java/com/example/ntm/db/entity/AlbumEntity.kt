@@ -28,7 +28,6 @@ data class AlbumEntity(
     val title: String,
     val artist_id: Long? = null,
     val cover_id: Long? = null,
-    val year: Int? = null,
     val created_at: Long = System.currentTimeMillis(),
     val updated_at: Long = System.currentTimeMillis()
 )

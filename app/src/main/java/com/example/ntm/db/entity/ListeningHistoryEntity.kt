@@ -15,9 +15,6 @@ import androidx.room.PrimaryKey
 data class ListeningHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val track_id: Long,
-    val started_at: Long,
     val listened_ms: Long,
-    val completed: Boolean,
-    val context_type: String?, // "PLAYLIST", "ALBUM", "ARTIST", "QUEUE"
-    val context_id: Long?
+    val startTimeStamp: Long = System.currentTimeMillis()
 )

@@ -34,7 +34,6 @@ class LyricsViewModel(application: Application, geniusToken: String) : AndroidVi
                         LyricEntity(
                             track_id = trackId,
                             text = text,
-                            status = "LOADED",
                             fetched_at = System.currentTimeMillis()
                         )
                     )
@@ -55,7 +54,6 @@ class LyricsViewModel(application: Application, geniusToken: String) : AndroidVi
                 LyricEntity(
                     track_id = trackId,
                     text = text,
-                    status = "MANUAL",
                     fetched_at = System.currentTimeMillis()
                 )
             )

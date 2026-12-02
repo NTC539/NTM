@@ -13,7 +13,6 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index(value = ["path"], unique = true),
-        Index("album_id"),
         Index("cover_id"),
         Index("title")
     ]
@@ -22,11 +21,9 @@ data class TrackEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val path: String,
     val title: String,
-    val album_id: Long? = null,
-    val year: Int? = null,
-    val genre: String? = null,
     val mime_type: String? = null,
     val cover_id: Long? = null,
+    val album_id: Long? = null,
     val date_added: Long = System.currentTimeMillis(),
     val file_modified_at: Long,
     val updated_at: Long = System.currentTimeMillis(),

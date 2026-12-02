@@ -21,7 +21,7 @@ interface AlbumDao {
     @Query("SELECT * FROM albums WHERE id = :id")
     suspend fun getAlbumById(id: Long): AlbumEntity?
 
-    @Query("SELECT * FROM albums WHERE artist_id = :artistId ORDER BY year DESC")
+    @Query("SELECT * FROM albums WHERE artist_id = :artistId ORDER BY title ASC")
     fun getAlbumsByArtist(artistId: Long): Flow<List<AlbumEntity>>
 
     @Query("SELECT * FROM albums WHERE title = :title AND artist_id = :artistId LIMIT 1")
