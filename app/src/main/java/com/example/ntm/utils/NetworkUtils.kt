@@ -9,7 +9,6 @@ object NetworkUtils {
         try {
             val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
 
-            // First pass: look for Wi-Fi / Ethernet interfaces with private IP ranges (192.168., 10., 172.16-31)
             for (networkInterface in interfaces) {
                 val name = networkInterface.name.lowercase()
                 if (name.contains("wlan") || name.contains("eth") || name.contains("wifi")) {
@@ -25,7 +24,6 @@ object NetworkUtils {
                 }
             }
 
-            // Second pass: any private IP address across all interfaces (excluding VPN / tun / p2p)
             for (networkInterface in interfaces) {
                 val name = networkInterface.name.lowercase()
                 if (name.contains("tun") || name.contains("ppp") || name.contains("p2p") || name.contains("tailscale")) continue
@@ -40,7 +38,6 @@ object NetworkUtils {
                 }
             }
 
-            // Fallback: any IPv4
             for (networkInterface in interfaces) {
                 val addrs = Collections.list(networkInterface.inetAddresses)
                 for (addr in addrs) {

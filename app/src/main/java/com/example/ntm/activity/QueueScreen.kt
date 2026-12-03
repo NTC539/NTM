@@ -53,7 +53,6 @@ fun QueueScreen(navController: NavHostController? = null, viewModel: PlayerViewM
                     Text("Очередь пуста", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                // ВАЖНО: Добавлен key = { it.id }
                 LazyColumn {
                     items(queue, key = { it.id }) { track ->
                         val isCurrent = track.id == playerState.currentTrack?.id

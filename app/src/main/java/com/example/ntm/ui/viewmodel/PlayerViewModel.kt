@@ -60,13 +60,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _playerState.update { it.copy(isPlaying = isPlaying) }
             }
 
-            // Отслеживаем смену трека (как ручную, так и автоматическую)
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 super.onMediaItemTransition(mediaItem, reason)
                 updateCurrentTrack()
             }
 
-            // На всякий случай дублируем проверку при любых событиях плеера
             override fun onEvents(player: Player, events: Player.Events) {
                 super.onEvents(player, events)
                 if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) || events.contains(Player.EVENT_TIMELINE_CHANGED)) {
@@ -75,7 +73,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         })
 
-        // Постоянное обновление позиции
         viewModelScope.launch {
             while (true) {
                 controller?.let { _currentPosition.value = it.currentPosition }
@@ -93,7 +90,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun playTrack(selectedTrack: UiTrack, rawTracks: List<TrackWithCover>) {
-        viewModelScope.launch(Dispatchers.Default) { // Уходим в фоновый поток
+        viewModelScope.launch(Dispatchers.Default) {
             val allUiTracks = rawTracks.map { it.toUiTrack() }
             val startIndex = allUiTracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
 

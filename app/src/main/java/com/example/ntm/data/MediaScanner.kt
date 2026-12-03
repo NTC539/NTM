@@ -66,7 +66,6 @@ class MediaScanner(
                 while (cursor.moveToNext()) {
                     val path = cursor.getString(pathCol)
 
-                    // Фильтрация путей
                     val isInScanPath = pathsToScan.any { path.startsWith(it) }
                     val isExcluded = excludedPaths.any { path.startsWith(it) }
                     if (!isInScanPath || isExcluded) continue
@@ -85,7 +84,6 @@ class MediaScanner(
                         continue
                     }
 
-                    // Разделение нескольких исполнителей через запятую
                     val artistNames = rawArtistName
                         .split(",")
                         .map { it.trim() }
@@ -118,7 +116,6 @@ class MediaScanner(
                     }
                     foundTrackIds.add(trackId)
 
-                    // Привязка трека ко всем его исполнителям
                     trackDao.deleteTrackArtists(trackId)
                     val crossRefs = artistIds.map { artistId ->
                         TrackArtistEntity(track_id = trackId, artist_id = artistId)
@@ -127,7 +124,6 @@ class MediaScanner(
                 }
             }
 
-            // Помечаем отсутствующие треки
             val allDbTracks = trackDao.getAllTracksList()
             for (dbTrack in allDbTracks) {
                 if (!foundTrackIds.contains(dbTrack.id) && !dbTrack.is_missing) {
@@ -154,7 +150,6 @@ class MediaScanner(
         val file = File(filePath)
         val hash = generateHash(filePath)
 
-        // Проверяем, есть ли уже такая обложка в БД
         coverDao.getCoverByHash(hash)?.let { return it.id }
 
         val coversDir = File(context.filesDir, "covers")
@@ -168,12 +163,10 @@ class MediaScanner(
             retriever.setDataSource(filePath)
             val picture = retriever.embeddedPicture
 
-            // ВАЖНО: Проверяем, что массив байт не пустой
             if (picture != null && picture.isNotEmpty()) {
                 FileOutputStream(coverFile).use { output ->
                     output.write(picture)
                 }
-                // Проверяем, что файл действительно записался и имеет размер
                 if (coverFile.exists() && coverFile.length() > 0) {
                     success = true
                 }

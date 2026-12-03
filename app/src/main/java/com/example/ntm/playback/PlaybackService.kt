@@ -12,15 +12,14 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        // Настраиваем аудио-атрибуты (чтобы система понимала, что это музыка)
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .setUsage(C.USAGE_MEDIA)
             .build()
 
         val player = ExoPlayer.Builder(this)
-            .setAudioAttributes(audioAttributes, true) // true = автоматическая обработка аудио-фокуса
-            .setHandleAudioBecomingNoisy(true) // пауза при отключении наушников
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
             .build()
 
         mediaSession = MediaSession.Builder(this, player).build()

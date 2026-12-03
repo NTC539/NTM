@@ -119,7 +119,6 @@ private fun StreamingServerSettingsContent(
 ) {
     val context = LocalContext.current
     var isRunning by remember { mutableStateOf(MusicServerService.isRunning) }
-    // Fetch IP dynamically so network changes are reflected immediately
     val ip = NetworkUtils.getLocalIpAddress(context) ?: "127.0.0.1"
     val serverUrl = "http://$ip:8080"
 

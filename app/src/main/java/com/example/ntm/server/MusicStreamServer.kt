@@ -53,7 +53,6 @@ class MusicStreamServer(private val context: Context, private val port: Int = 80
                         }
                     }
 
-                    // Stream audio file with full HTTP Range (seeking) support
                     get("/tracks/{id}/stream") {
                         val id = call.parameters["id"]?.toLongOrNull()
                         if (id == null) {
@@ -76,7 +75,6 @@ class MusicStreamServer(private val context: Context, private val port: Int = 80
                         val fileLength = file.length()
                         val rangeHeader = call.request.headers[HttpHeaders.Range]
 
-                        // Inform client that range requests are supported
                         call.response.headers.append(HttpHeaders.AcceptRanges, "bytes")
 
                         val mimeType = track.mime_type ?: when (file.extension.lowercase()) {

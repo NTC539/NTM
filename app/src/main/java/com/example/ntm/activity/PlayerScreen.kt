@@ -64,7 +64,6 @@ fun PlayerScreen(navController: NavHostController? = null, viewModel: PlayerView
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ИСПОЛЬЗУЕМ ASYNC IMAGE ВМЕСТО painterResource
             if (track.coverPath != null && File(track.coverPath).exists()) {
                 AsyncImage(
                     model = File(track.coverPath),

@@ -84,7 +84,6 @@ fun LyricsScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
-            // Шапка
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -121,7 +120,6 @@ fun LyricsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Кнопки действия
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -157,7 +155,6 @@ fun LyricsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Текст или поле ввода
             if (isEditing) {
                 OutlinedTextField(
                     value = editableText,
